@@ -2,6 +2,13 @@
 
 ## November 2026
 
+### New prices (30 November)
+- Prices from the client's new price list: Cabana €75 a night (€465 for 7 nights, €660 for 10, €870 for 14, €1,810 for 30), Azoria €100 (€610, €865, €1,140, €2,370), Kartika €125 (€785, €1,115, €1,470, €3,060).
+- Kartika Extended, not on the list, cut by the others' average: €110 a night (€675, €960, €1,265, €2,625).
+- Long stays now use the list's fixed 7, 10, 14 and 30-night prices instead of the old 10/11/16/26% discounts. A stay in between is charged at the nightly rate of the shorter tier (8 nights of Cabana = 8 x 465 / 7). The calculator, booking summary and lead form all use the same sum as the booking API, which sends these prices in `/api/residences`.
+- "Save x%" badges now differ per residence (Cabana 11%, Azoria 12%, Kartika 10%, Kartika Extended 12%, rounded down). Discount lines read "Long-stay rate". FAQ, Terms and the calculator hint reworded to match.
+- Script version bumped so visitors get the new prices.
+
 ### Logos (19 November)
 - Client logo artwork in place: green logo in the header on every page, cream logo in the footer and the pop-up menu.
 - New favicon and app icons from the logo's "A" (cream on brand green), and a new share image (cream logo on the palm photo) for WhatsApp, Facebook and other link previews.

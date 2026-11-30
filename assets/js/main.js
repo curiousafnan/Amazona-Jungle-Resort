@@ -82,10 +82,16 @@
   document.addEventListener("change",function(e){if(e.target.classList&&e.target.classList.contains("curSel")){
     CCY=e.target.value; try{localStorage.setItem("amz_ccy_v3",CCY);}catch(x){} apply();}});
 
-  /* long-stay discount tiers (replaced by the booking API's own tiers when it answers) */
-  var TIERS=[[30,26],[14,16],[10,11],[7,10]];
-  function tier(n){for(var i=0;i<TIERS.length;i++){if(n>=TIERS[i][0]) return TIERS[i][1];} return 0;}
-  window.amzTier=tier;
+  /* Long-stay rates from the price list (30 Nov 2026): nights => EUR total for that many nights.
+     A stay of at least that length costs that total / nights per night, as the booking API charges.
+     Replaced by the API's own stay_rates when it answers. */
+  var STAY={"cabana":{7:465,10:660,14:870,30:1810},"azoria":{7:610,10:865,14:1140,30:2370},
+    "kartika":{7:785,10:1115,14:1470,30:3060},"kartika-extended":{7:675,10:960,14:1265,30:2625}};
+  /* EUR price of n nights at nightly rate r (cents rounded, like the API) */
+  function stayEur(res,r,n){var t=STAY[res]||{},best=0;
+    Object.keys(t).forEach(function(k){k=+k; if(k>0&&n>=k&&k>best) best=k;});
+    var v=best?t[best]*n/best:r*n; return Math.round(Math.min(v,r*n)*100)/100;}
+  window.amzStay=stayEur;
 
   /* One source for prices: the booking API's /api/residences (the rates the guest is charged).
      The HTML carries the same figures, so the page reads right even before (or without) the API. */
@@ -93,13 +99,16 @@
     var api=(document.body.getAttribute("data-api")||"https://book.amazonajungleresort.com").replace(/\/+$/,"");
     function use(j){
       if(!j||!j.residences) return;
-      var rate={}; j.residences.forEach(function(r){rate[r.id]=+r.rate;});
+      var rate={}; j.residences.forEach(function(r){rate[r.id]=+r.rate;
+        if(r.stay_rates&&typeof r.stay_rates==="object"){var t={}; Object.keys(r.stay_rates).forEach(function(k){if(+r.stay_rates[k]>0) t[+k]=+r.stay_rates[k];}); STAY[r.id]=t;}});
       if(+j.max_units>0) window.amzMaxUnits=+j.max_units;
       if(j.earliest_check_in&&/^\d{4}-\d{2}-\d{2}$/.test(j.earliest_check_in)) document.body.setAttribute("data-earliest",j.earliest_check_in);
       if(j.hasOwnProperty("earliest_check_in")&&!j.earliest_check_in) document.body.removeAttribute("data-earliest");
-      if(j.long_stay_discounts){var t=[]; Object.keys(j.long_stay_discounts).forEach(function(k){t.push([+k,+j.long_stay_discounts[k]]);}); t.sort(function(a,b){return b[0]-a[0];}); if(t.length) TIERS=t;}
       document.querySelectorAll("[data-res][data-eur]").forEach(function(el){var r=rate[el.getAttribute("data-res")], n=+el.getAttribute("data-n")||1;
-        if(r>0) el.setAttribute("data-eur",String(Math.round(r*n*(100-tier(n)))/100));});
+        if(r>0) el.setAttribute("data-eur",String(stayEur(el.getAttribute("data-res"),r,n)));});
+      /* "Save x%" next to a 7-night price: rounded down, so it never promises more than it gives */
+      document.querySelectorAll("[data-save-res]").forEach(function(el){var k=el.getAttribute("data-save-res"), r=rate[k], n=+el.getAttribute("data-save-n")||7;
+        if(r>0){var p=Math.floor((1-stayEur(k,r,n)/(r*n))*100); el.textContent=p>0?"Save "+p+"%":""; el.style.visibility=p>0?"":"hidden";}});
       document.querySelectorAll("[data-select][data-price]").forEach(function(el){var r=rate[el.getAttribute("data-select")]; if(r>0) el.setAttribute("data-price",String(r));});
       document.querySelectorAll("select[data-prices] option[value]").forEach(function(o){var r=rate[o.value]; if(r>0) o.setAttribute("data-price",String(r));});
       apply();
@@ -256,10 +265,10 @@
     var res=$("calcRes"), len=$("calcLen"); if(!res||!len) return;
     function upd(){
       var o=res.options[res.selectedIndex], pr=+o.getAttribute("data-price"), nm=o.getAttribute("data-name");
-      var n=+len.value, nr=conv(pr), base=nr*n, pct=tier(n), disc=Math.round(base*pct/100), total=base-disc;
+      var n=+len.value, nr=conv(pr), base=nr*n, total=conv(stayEur(res.value,pr,n)), disc=Math.max(0,base-total);
       $("cUnit").textContent=nm; $("cNights").textContent=n+" nights";
       $("cLineL").textContent=fmtD(nr)+" × "+n+" nights"; $("cLineR").textContent=fmtD(base);
-      if(pct>0){$("cDiscRow").style.display="flex"; $("cDiscL").textContent=n+"-night rate, "+pct+"% off"; $("cDiscR").textContent="– "+fmtD(disc);
+      if(disc>0.005){$("cDiscRow").style.display="flex"; $("cDiscL").textContent="Long-stay rate"; $("cDiscR").textContent="– "+fmtD(disc);
         $("cSave").textContent="You save "+fmtD(disc); $("cSave").style.visibility="visible";}
       else{$("cDiscRow").style.display="none"; $("cSave").style.visibility="hidden";}
       $("cTotal").textContent=fmtD(total);
@@ -436,9 +445,9 @@
     /* ----- summary ----- */
     function summary(){
       liveCheck();
-      var nn=nights(), ok=nn>0, nr=conv(state.price), base=nr*Math.max(nn,0), pct=ok?tier(nn):0,
+      var nn=nights(), ok=nn>0, nr=conv(state.price), base=nr*Math.max(nn,0),
           g=+gs.value||0, u=unitsFor(g,state.max||1);
-      base=base*u; var disc=Math.round(base*pct/100), tot=base-disc;
+      base=base*u; var tot=ok?conv(stayEur(state.res,state.price,nn))*u:base, disc=Math.max(0,base-tot);
       var line=(u>1&&state.name?u+" × ":"")+(state.name||"No residence")+" · "+(ok?nn+" night"+(nn>1?"s":""):"choose dates")+(ok&&state.price?" · "+fmtD(tot):"");
       var body='<div class="bs-head"><h3>Your stay</h3><button type="button" class="bs-change" onclick="bkStep(1)">Change<span class="sr"> residence</span></button></div>'+
         '<div class="bs-res"><span class="bs-th" style="background-image:'+(state.img?bgv(state.img).replace(/"/g,"&quot;"):"none")+'"></span>'+
@@ -448,7 +457,7 @@
         '<div class="srow"><span>Guests</span><span>'+g+' guest'+(g>1?"s":"")+(u>1?", "+u+" residences":"")+'</span></div>'+
         (ok?'<div class="srow"><span>'+fmtD(nr)+' × '+nn+' night'+(nn>1?"s":"")+(u>1?" × "+u:"")+'</span><span>'+fmtD(base)+'</span></div>':
             '<div class="srow"><span>Rate / night</span><span>'+fmtD(nr)+'</span></div>')+
-        (ok&&pct?'<div class="srow disc"><span>'+nn+'-night rate, '+pct+'% off</span><span>– '+fmtD(disc)+'</span></div>':'')+
+        (ok&&disc>0.005?'<div class="srow disc"><span>Long-stay rate</span><span>– '+fmtD(disc)+'</span></div>':'')+
         '<div class="srow total"><span>Estimated total</span><span>'+(ok?fmtD(tot):"–")+'</span></div>'+
         (CCY!=="EUR"?'<p class="bs-note">Shown in '+CCY+' as a guide. Rates are set in euros; cards are charged in IDR, converted from the euro price.</p>':'');
       document.querySelectorAll(".bsum").forEach(function(s){
@@ -476,7 +485,7 @@
     function sameStay(a,b){return a&&b&&a.residence===b.residence&&a.check_in===b.check_in&&a.check_out===b.check_out&&a.guests===b.guests&&(a.coupon_code||"")===(b.coupon_code||"");}
     function showQuote(q,longer,cp){
       var nn=q.nights, un=+q.units||1, rows='<div class="srow"><span>'+eur(q.rate)+' × '+nn+' night'+(nn>1?"s":"")+(un>1?" × "+un+" residences":"")+'</span><span>'+eur(q.subtotal)+'</span></div>'+
-        (q.discount_pct?'<div class="srow disc"><span>'+nn+'-night rate, '+q.discount_pct+'% off</span><span>– '+eur(q.discount)+'</span></div>':'')+
+        (q.discount>0?'<div class="srow disc"><span>Long-stay rate</span><span>– '+eur(q.discount)+'</span></div>':'')+
         (q.coupon?'<div class="srow disc"><span>Code '+q.coupon.code+' ('+q.coupon.pct+'% off)</span><span>– '+eur(q.coupon.discount)+'</span></div>':'')+
         (q.fee>0?'<div class="srow"><span>Payment processing fee ('+q.fee_pct+'%)</span><span>'+eur(q.fee)+'</span></div>':'')+
         '<div class="srow total"><span>Total to pay</span><span>'+eur(q.total)+'</span></div>';
@@ -581,11 +590,11 @@
       if(API&&n===4){payNow(); return;}
       if(n===4&&!sent){
         if(sending) return;
-        var a0=parse(ci.value), nn=nights(), pct=tier(nn), ref="AMZ-"+String(a0.getFullYear()).slice(2)+pad(a0.getMonth()+1)+pad(a0.getDate())+"-"+(CODES[state.res]||"RES");
+        var a0=parse(ci.value), nn=nights(), st=stayEur(state.res,state.price,nn), pct=Math.round((1-st/(state.price*nn||1))*100), ref="AMZ-"+String(a0.getFullYear()).slice(2)+pad(a0.getMonth()+1)+pad(a0.getDate())+"-"+(CODES[state.res]||"RES");
         var pay0=(document.querySelector('input[name="pay"]:checked')||{}).value||"card", btn=$("bkConfirm"), pm=$("payMsg");
         var data={form_type:"booking_request",first_name:$("fn").value.trim(),last_name:$("ln").value.trim(),email:$("em").value.trim(),phone:$("ph").value.trim(),
           residence:state.name,residence_id:state.res,check_in:ci.value,check_out:co.value,nights:nn,guests:gs.value,rate_eur:state.price,
-          discount_pct:pct,total_eur:Math.round(state.price*nn*(100-pct)/100),payment_method:pay0,booking_ref:ref,message:$("rq").value.trim()};
+          discount_pct:pct,total_eur:st,payment_method:pay0,booking_ref:ref,message:$("rq").value.trim()};
         sending=true; btn.disabled=true; btn.textContent="Sending..."; pm.textContent="";
         amzSend(data).then(function(){sent=true; bkStep(4);}).catch(function(e){
           failMsg(pm,["Hi Amazona, I'd like to book "+state.name+".","Dates: "+ci.value+" to "+co.value+" ("+nn+" nights), "+gs.value+" guests.","Name: "+data.first_name+" "+data.last_name,"Email: "+data.email,data.phone?"Phone: "+data.phone:"",data.message?"Notes: "+data.message:""],e);
