@@ -1,5 +1,14 @@
 # Changelog
 
+## December 2026
+
+### New photos (16 December)
+- Each residence now has its own six photos from the new renders (`D:\COCO Dev New Site\_photos\amazona`): Cabana, Azoria, Kartika and Kartika Extended galleries, their cards on the home, residences, booking and residence pages, and the booking page's selected-residence image. Files: `assets/img/r-<residence>-1..6.webp` plus `-t` thumbnails.
+- Kartika only had bedroom and living-kitchen renders, so its jacuzzi, bathroom and amenity photos (and Kartika Extended's) are borrowed from the Azoria and Cabana sets. They are labelled "representative", as before.
+- New exterior renders in the slots the Canva mock-up marked as missing: the building on the home and about pages and in the pool gallery, building with pool (pool & garden and dining heroes), round stone fire pits (dining hero), sunset deck with yoga mats (wellness hero).
+- Renders with a Netflix logo on the TV were left out.
+- No longer used, safe to delete: `res-01` to `res-13` (and their `-t` thumbnails), `kartika-01`, `kartika-01-t`, `lobby-02`, `ember-01`, `ember-05`, `ayla-aerial2`, and the old `01.jpg` to `28.jpg`.
+
 ## November 2026
 
 ### New prices (30 November)
