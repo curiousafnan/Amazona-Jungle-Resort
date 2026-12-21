@@ -957,3 +957,12 @@ footer h2.fh,.cblock h2.ch{font-family:inherit;line-height:inherit}
 @media(max-width:900px){.brand img.logo{height:32px}}
 @media(max-width:600px){.menutop img.logo{height:28px}}
 @media(max-width:380px){.brand img.logo{height:27px}}
+
+/* booking step 3: choose card (DOKU) or PayPal, each with its own total */
+.pmeth{border:0;padding:0;margin:14px 0 2px;min-width:0}
+.pmeth legend{font-size:14px;font-weight:500;padding:0 0 2px}
+.paycard .pm-opt{padding:14px 0}
+.pm-opt .pm-txt{flex:1;min-width:0}
+.pm-opt .pm-tot{white-space:nowrap;font-weight:500;font-size:14px}
+.pm-opt input:checked~.pm-txt b,.pm-opt input:checked~.pm-tot{color:var(--green)}
+.paycard .pnote{margin:12px 0 4px}

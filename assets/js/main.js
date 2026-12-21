@@ -93,6 +93,13 @@
     var v=best?t[best]*n/best:r*n; return Math.round(Math.min(v,r*n)*100)/100;}
   window.amzStay=stayEur;
 
+  /* Open / closed for online booking. Closed shows .when-closed (register interest, WhatsApp), open shows .when-open. */
+  window.amzSetOpen=function(open){
+    var was=!document.body.classList.contains("res-closed");
+    document.body.classList.toggle("res-closed",!open);
+    if(was!==open) document.dispatchEvent(new Event("amzopen"));
+  };
+
   /* One source for prices: the booking API's /api/residences (the rates the guest is charged).
      The HTML carries the same figures, so the page reads right even before (or without) the API. */
   (function(){
@@ -102,6 +109,10 @@
       var rate={}; j.residences.forEach(function(r){rate[r.id]=+r.rate;
         if(r.stay_rates&&typeof r.stay_rates==="object"){var t={}; Object.keys(r.stay_rates).forEach(function(k){if(+r.stay_rates[k]>0) t[+k]=+r.stay_rates[k];}); STAY[r.id]=t;}});
       if(+j.max_units>0) window.amzMaxUnits=+j.max_units;
+      /* The owner's Open / Closed switch (Admin > Settings). Pages start closed (body.res-closed: the
+         register-interest form instead of the booking steps), so a closed site never flashes a booking form.
+         An older API without the field means open. */
+      amzSetOpen(j.bookings_open!==false);
       if(j.earliest_check_in&&/^\d{4}-\d{2}-\d{2}$/.test(j.earliest_check_in)) document.body.setAttribute("data-earliest",j.earliest_check_in);
       if(j.hasOwnProperty("earliest_check_in")&&!j.earliest_check_in) document.body.removeAttribute("data-earliest");
       document.querySelectorAll("[data-res][data-eur]").forEach(function(el){var r=rate[el.getAttribute("data-res")], n=+el.getAttribute("data-n")||1;
@@ -288,7 +299,7 @@
   }
   function statusUrl(ref,t){return "booking-status.html?ref="+encodeURIComponent(ref)+"&t="+encodeURIComponent(t);}
 
-  /* ---------- payment result page: DOKU sends the guest here. The redirect proves nothing, so we ask the API. ---------- */
+  /* ---------- payment result page: DOKU or PayPal sends the guest here. The redirect proves nothing, so we ask the API. ---------- */
   function bookingStatus(){
     var root=$("bkStatus"); if(!root) return;
     var q=new URLSearchParams(location.search), ref=q.get("ref"), t=q.get("t"), back=q.get("back")==="1", started=Date.now(), timer=null;
@@ -305,18 +316,20 @@
         '<div class="srow"><span>Check-out</span><span>'+day(b.check_out)+'</span></div>'+
         '<div class="srow"><span>Guests</span><span>'+b.guests+'</span></div>'+
         '<div class="srow total"><span>'+(b.status==="awaiting_payment"?"Total to pay":"Total paid")+'</span><span>'+money(qq.total)+'</span></div>'+
-        (b.charged_idr?'<p class="st-note">Charged as IDR '+(+b.charged_idr).toLocaleString("id-ID")+' by DOKU.</p>':'')+'</div>';}
+        (b.payment_method==="paypal"&&b.status!=="awaiting_payment"?'<p class="st-note">Paid with PayPal, in euros.</p>':
+          b.charged_idr?'<p class="st-note">Charged as IDR '+(+b.charged_idr).toLocaleString("id-ID")+' by DOKU.</p>':'')+'</div>';}
     function show(h1,eyebrow,html){root.innerHTML='<div class="eyebrow">'+eyebrow+'</div><h1>'+h1+'</h1>'+html; root.setAttribute("aria-busy","false");}
     function payBtn(b,label){return '<div class="st-btns"><button class="btn btn-solid" type="button" id="stPay">'+(label||"Pay now")+'</button><a class="btn btn-ghost" href="'+wa(b)+'" target="_blank" rel="noopener">WhatsApp us</a></div><p class="fmsg" id="stMsg" role="alert"></p>';}
     function wirePay(){var bt=$("stPay"); if(!bt) return; bt.addEventListener("click",function(){
-      bt.disabled=true; bt.textContent="Opening secure payment...";
+      bt.disabled=true; bt.textContent=lastB&&lastB.payment_method==="paypal"?"Opening PayPal...":"Opening secure payment...";
       amzApi("POST","/api/bookings/"+encodeURIComponent(ref)+"/pay",{t:t}).then(function(j){
         if(j.paid){render(j.booking); return;} location.href=j.payment_url;
       }).catch(function(e){
         if(e.body&&e.body.booking&&e.body.booking.status!=="awaiting_payment"){render(e.body.booking); return;}
         bt.disabled=false; bt.textContent="Try again"; $("stMsg").textContent=e.message||"Sorry, that didn't work. Please try again, or message us on WhatsApp.";});});}
-    var payShown=false;
+    var payShown=false, lastB=null;
     function render(b){
+      lastB=b;
       if(b.status==="confirmed") return show("Your stay is <em>confirmed.</em>","Booking confirmed",
         '<p class="sub">Thank you, '+esc(b.first_name)+'. Your payment has been received and '+esc(b.residence.name)+' is reserved for you. A confirmation is on its way to '+esc(b.email)+'.</p>'+details(b)+
         '<div class="st-btns"><a class="btn btn-solid" href="index.html">Back to home</a><a class="btn btn-ghost" href="'+wa(b)+'" target="_blank" rel="noopener">Arrange your arrival on WhatsApp</a></div>');
@@ -329,7 +342,7 @@
       /* awaiting payment */
       var waited=Date.now()-started;
       if(!back&&waited<90000){
-        show("Checking your <em>payment.</em>","One moment",'<p class="sub">We are confirming your payment with DOKU. This usually takes a few seconds; please keep this page open.</p>'+details(b));
+        show("Checking your <em>payment.</em>","One moment",'<p class="sub">We are confirming your payment with '+(b.payment_method==="paypal"?"PayPal":"DOKU")+'. This usually takes a few seconds; please keep this page open.</p>'+details(b));
         root.setAttribute("aria-busy","true"); timer=setTimeout(load,waited<20000?3000:6000); return;}
       /* keep checking quietly in case a slow payment lands; don't redraw the button under the guest's finger */
       if(!back) timer=setTimeout(load,15000);
@@ -459,7 +472,7 @@
             '<div class="srow"><span>Rate / night</span><span>'+fmtD(nr)+'</span></div>')+
         (ok&&disc>0.005?'<div class="srow disc"><span>Long-stay rate</span><span>– '+fmtD(disc)+'</span></div>':'')+
         '<div class="srow total"><span>Estimated total</span><span>'+(ok?fmtD(tot):"–")+'</span></div>'+
-        (CCY!=="EUR"?'<p class="bs-note">Shown in '+CCY+' as a guide. Rates are set in euros; cards are charged in IDR, converted from the euro price.</p>':'');
+        (CCY!=="EUR"?'<p class="bs-note">Shown in '+CCY+' as a guide. Rates are set in euros; cards are charged in IDR, converted from the euro price, and PayPal in euros.</p>':'');
       document.querySelectorAll(".bsum").forEach(function(s){
         var d=s.querySelector("details.bsd");
         if(!d){s.innerHTML='<details class="bsd"><summary><span class="bsd-line"></span><span class="bsd-t" aria-hidden="true"></span></summary><div class="bsd-b"></div></details>';
@@ -478,7 +491,29 @@
       state.res=b.getAttribute("data-select"); state.price=+b.getAttribute("data-price"); state.name=b.getAttribute("data-name");
       state.type=b.getAttribute("data-type")||""; state.img=b.getAttribute("data-img")||""; state.max=+b.getAttribute("data-max")||5;
     }
-    var sending=false, sent=false, quoted=null;
+    var sending=false, sent=false, quoted=null, lastQ=null, methods=null, method=null;
+    /* Payment methods the server offers for this stay (card through DOKU, PayPal), each with its own fee. */
+    var NOTES={card:'<b>Card payment</b> on the secure page of DOKU, our payment provider. Your card is charged in Indonesian rupiah (IDR), converted from the euro price at today&rsquo;s rate, and your bank may add its own fees. Your dates are held for 60 minutes while you pay.',
+      paypal:'<b>PayPal</b>: you&rsquo;ll go to PayPal to pay in euros, with your PayPal account or a card. Nothing is taken until you confirm there. Your dates are held for 60 minutes while you pay.'};
+    function payLabel(){return method==="paypal"?"Continue to PayPal":"Continue to secure payment";}
+    function closedNow(){ /* the owner closed online booking while the guest was on the page */
+      if(window.amzSetOpen) amzSetOpen(false); var r=$("register"); if(r) r.scrollIntoView({block:"start"});}
+    function useMethod(){
+      var m=null; (methods||[]).forEach(function(x){if(x.id===method) m=x;});
+      var q=lastQ.quote; if(m){q={}; for(var k in lastQ.quote) q[k]=lastQ.quote[k]; q.fee=m.fee; q.fee_pct=m.fee_pct; q.fee_fixed=m.fee_fixed; q.total=m.total;}
+      showQuote(q,lastQ.cheaper_longer,lastQ.coupon);
+      var n=$("payNote"); if(n) n.innerHTML=NOTES[method||"card"];
+      var b=$("bkConfirm"); if(b&&!sending) b.textContent=payLabel();
+    }
+    function showMethods(){
+      var box=$("payMethods"), list=$("payMethodList"); if(!box||!list) return;
+      if(!methods||methods.length<2){box.hidden=true; list.innerHTML=""; return;}
+      list.innerHTML=methods.map(function(m){
+        return '<label class="pm-opt"><input type="radio" name="paymethod" value="'+hx(m.id)+'"'+(m.id===method?" checked":"")+'>'+
+          '<span class="pm-txt"><b>'+hx(m.label)+'</b><small>'+hx(m.note)+'</small></span><span class="pm-tot">'+eur(m.total)+'</span></label>';}).join("");
+      box.hidden=false;
+      list.querySelectorAll('input[name="paymethod"]').forEach(function(r){r.addEventListener("change",function(){method=r.value; useMethod();});});
+    }
     function eur(v){return "€"+(+v).toLocaleString("en-US",{minimumFractionDigits:v%1?2:0,maximumFractionDigits:2});}
     function code(){var c=$("cc"); return c?c.value.replace(/\s+/g,"").toUpperCase():"";}
     function stay(){var o={residence:state.res,check_in:ci.value,check_out:co.value,guests:+gs.value}, c=code(); if(c) o.coupon_code=c; return o;}
@@ -487,7 +522,7 @@
       var nn=q.nights, un=+q.units||1, rows='<div class="srow"><span>'+eur(q.rate)+' × '+nn+' night'+(nn>1?"s":"")+(un>1?" × "+un+" residences":"")+'</span><span>'+eur(q.subtotal)+'</span></div>'+
         (q.discount>0?'<div class="srow disc"><span>Long-stay rate</span><span>– '+eur(q.discount)+'</span></div>':'')+
         (q.coupon?'<div class="srow disc"><span>Code '+q.coupon.code+' ('+q.coupon.pct+'% off)</span><span>– '+eur(q.coupon.discount)+'</span></div>':'')+
-        (q.fee>0?'<div class="srow"><span>Payment processing fee ('+q.fee_pct+'%)</span><span>'+eur(q.fee)+'</span></div>':'')+
+        (q.fee>0?'<div class="srow"><span>'+(method==="paypal"?"PayPal":"Payment")+' processing fee ('+q.fee_pct+'%'+(+q.fee_fixed>0?' + '+eur(q.fee_fixed):'')+')</span><span>'+eur(q.fee)+'</span></div>':'')+
         '<div class="srow total"><span>Total to pay</span><span>'+eur(q.total)+'</span></div>';
       /* the 30-night rate can make 30 nights cheaper than 27 to 29: say so and offer the longer stay */
       if(longer&&longer.nights) rows+='<div class="bk-longer"><p>Staying '+longer.nights+' nights costs '+eur(longer.stay_total)+' before the fee, '+eur(longer.saving)+' less than '+nn+' nights.</p>'+
@@ -523,6 +558,7 @@
       availT=setTimeout(function(){
         amzApi("POST","/api/availability",{residence:state.res,check_in:ci.value,check_out:co.value,guests:+gs.value}).then(function(j){
           if(key!==stayKey()) return;
+          if(j.reason==="reservations_closed"){closedNow(); return;}
           avail={key:key,ok:j.available!==false,j:j}; availRender(avail);
         }).catch(function(e){
           if(key!==stayKey()) return;
@@ -540,8 +576,15 @@
       if(sameStay(quoted,want)) return;
       quoted=null; btn.disabled=true; $("payQuote").innerHTML='<p class="pwait">Checking availability&hellip;</p>';
       amzApi("POST","/api/availability",want).then(function(j){
-        if(j.available===false){step(2,{focus:false}); $("dateMsg").textContent=j.message; return;}
-        quoted=want; showQuote(j.quote,j.cheaper_longer,j.coupon); btn.disabled=false;
+        if(j.available===false){if(j.reason==="reservations_closed"){closedNow(); return;} step(2,{focus:false}); $("dateMsg").textContent=j.message; return;}
+        quoted=want; lastQ=j;
+        /* an older booking system sends no list: card only, as before */
+        methods=j.payment_methods||null;
+        if(methods&&!methods.some(function(m){return m.id===method;})) method=methods.length?methods[0].id:null;
+        if(!methods) method="card";
+        showMethods(); useMethod(); btn.disabled=false;
+        if(methods&&!methods.length){btn.disabled=true;
+          pm.innerHTML="Online payment isn&rsquo;t available right now. "+waHere("Book with us on WhatsApp")+" and we&rsquo;ll take care of it.";}
         /* a code that didn't work must not be sent with the booking (it would be refused): the guest fixes or clears it first */
         if(j.coupon&&j.coupon.ok===false){btn.disabled=true; markErr("cc",j.coupon.message);}
       }).catch(function(e){
@@ -562,18 +605,21 @@
       var body=stay(); body.first_name=$("fn").value.trim(); body.last_name=$("ln").value.trim(); body.email=$("em").value.trim();
       body.phone=$("ph").value.trim(); body.notes=$("rq").value.trim(); body.marketing_opt_in=$("bkNews").checked; body.accept_terms=true;
       body.tracking=t; if($("bkWebsite").value) body.website=$("bkWebsite").value;
+      if(method) body.payment_method=method;
       sending=true; btn.disabled=true; btn.textContent="Reserving your dates...";
       amzApi("POST","/api/bookings",body).then(function(j){
         try{sessionStorage.setItem("amz_booking",JSON.stringify({ref:j.reference,t:j.token}));}catch(e){}
-        btn.textContent="Opening secure payment..."; location.href=j.payment_url;
+        btn.textContent=method==="paypal"?"Opening PayPal...":"Opening secure payment..."; location.href=j.payment_url;
       }).catch(function(e){
-        sending=false; btn.disabled=false; btn.textContent="Continue to secure payment";
+        sending=false; btn.disabled=false; btn.textContent=payLabel();
         var j=e.body||{};
         if(e.status===502&&j.reference&&j.token){ /* dates held, payment page didn't open: offer the same booking again */
           pm.innerHTML=(j.message||"We couldn't open the payment page.")+' <a href="'+statusUrl(j.reference,j.token)+'&back=1">Try the payment again</a>.'; return;}
         if(e.status===422&&j.reason==="coupon_invalid"){quoted=null; step(2,{focus:false}); markErr("cc",j.message); $("dateMsg").textContent=j.message; return;}
         if(e.status===422&&e.errors){var map={first_name:"fn",email:"em",phone:"ph",coupon_code:"cc"}, k=Object.keys(e.errors).filter(function(f){return map[f];});
           if(k.length){step(2,{focus:false}); k.forEach(function(f){markErr(map[f],e.errors[f][0]);}); $("dateMsg").textContent=e.errors[k[0]][0]; return;}}
+        if(e.status===409&&j.reason==="reservations_closed"){closedNow(); return;}
+        if(e.status===422&&j.reason==="payment_method"){quoted=null; pm.textContent=j.message; quote(); return;}
         if(e.status===409&&j.reason&&j.reason!=="reservations_closed"){quoted=null; step(2,{focus:false}); $("dateMsg").textContent=j.message; return;}
         failMsg(pm,["Hi Amazona, I'd like to book "+state.name+".","Dates: "+ci.value+" to "+co.value+", "+gs.value+" guests.","Name: "+body.first_name+" "+body.last_name,"Email: "+body.email,"Phone: "+body.phone,body.notes?"Notes: "+body.notes:""],e);
         if(j.message&&e.status!==429) pm.insertAdjacentHTML("afterbegin",j.message.replace(/</g,"&lt;")+" ");

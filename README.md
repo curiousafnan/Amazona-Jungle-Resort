@@ -90,9 +90,10 @@ A hidden honeypot field, a minimum time on the page before sending, a check that
 
 Bookings are handled by the booking API, a separate Laravel app in `amazona-booking-api` (its own README covers the server). The website only talks to it from the browser:
 
-1. **Step 2 to 3:** `booking.html` asks `POST /api/availability`. The API checks the dates in Guesty and returns the exact price. If the dates don't work (taken, minimum stay, no arrivals that day), the guest goes back to step 2 with a sentence saying what to change.
-2. **Pay:** `POST /api/bookings` holds the dates in Guesty and returns DOKU's payment page. The browser goes straight there. Card only.
-3. **Back from DOKU:** DOKU sends the guest to `booking-status.html?ref=...&t=...`. That page asks the API what really happened (a return from DOKU proves nothing) and shows confirmed, payment received, not completed (with a Pay now button) or expired.
+1. **Step 2 to 3:** `booking.html` asks `POST /api/availability`. The API checks the dates in Guesty and returns the exact price, plus each payment method that is switched on with its own fee and total. If the dates don't work (taken, minimum stay, no arrivals that day), the guest goes back to step 2 with a sentence saying what to change.
+2. **Choose how to pay:** with both methods on, step 3 shows "How would you like to pay?": Card (DOKU, charged in rupiah, 3% fee) or PayPal (charged in euros, 4.4% + €0.35 fee). The price box and the button ("Continue to secure payment" / "Continue to PayPal") follow the choice. With one method on, no choice is shown.
+3. **Pay:** `POST /api/bookings` (with `payment_method`) holds the dates in Guesty and returns DOKU's page or PayPal's. The browser goes straight there.
+4. **Back:** DOKU sends the guest to `booking-status.html?ref=...&t=...`; PayPal sends them to the API first, which takes the payment and then forwards them to the same page. That page asks the API what really happened and shows confirmed, payment received, not completed (with a Pay now button) or expired.
 
 The API's address is the `data-api` attribute on the `<body>` of `booking.html` and `booking-status.html`. If you remove it, the booking page falls back to the old "booking request" form that goes to `api/lead.php`.
 
@@ -102,17 +103,26 @@ Guests no longer go to `api/lead.php` when they book. The API sends bookings to 
 
 `booking.html`, `booking-status.html`, `assets/js/main.js` and `assets/css/style.css` were edited by hand for this (16 Nov 2026). If the pages are ever rebuilt with the Python generator, carry these changes into it first or they will be lost.
 
-## Booking open, stays from 15 December 2026
+## Online booking Open / Closed
 
-Booking is open now, for stays that start on or after the opening day. Every page has `<body data-earliest="2026-12-15">`:
+Online booking is **closed until the owner opens it** in the booking system's Admin → Settings → Online booking. Every page starts with `<body class="res-closed">`, so it shows the closed version straight away:
+
+- `booking.html` shows "Online booking opens soon." with the register-interest form (to `api/lead.php`) and WhatsApp, instead of the booking steps,
+- the home calculator and residence pages say "Online booking opens soon" and point to the form, with prices as a preview.
+
+When the page loads, `main.js` reads `/api/residences`; if it says `bookings_open: true` the class comes off and the booking steps appear. A guest already on the booking page who tries to continue after the owner closes it is moved to the closed version. The API refuses bookings while closed anyway, so the page can't be worked around. Browsers keep `/api/residences` for up to 5 minutes, so a switch shows on the site within 5 minutes. No website change is needed to open or close.
+
+If the API can't be reached at all, the page stays in the closed version (register interest), which is the safe side.
+
+## Stays from 15 December 2026
+
+Every page has `<body data-earliest="2026-12-15">`:
 
 - the date pickers start at 15 December 2026 (or today, once that is later), and an earlier check-in is refused with a clear message,
 - a green bar at the top says "Now booking stays from 15 December 2026"; it removes itself on the opening day (Bali time),
 - the booking API refuses earlier check-ins too (`BOOKING_EARLIEST_CHECK_IN` in its `.env`), and `/api/residences` sends the date, which the page uses in place of the HTML value.
 
 To move the opening day, change `BOOKING_EARLIEST_CHECK_IN` on the API and `data-earliest` on every page (and the date text in the bar and the Terms).
-
-The old "reservations closed" switch (`res-closed`, `.when-closed`) is still in the CSS and markup but no page turns it on.
 
 ## Security (.htaccess)
 

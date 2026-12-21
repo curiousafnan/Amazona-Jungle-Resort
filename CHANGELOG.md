@@ -2,6 +2,18 @@
 
 ## December 2026
 
+### Residence photos, round 2 (21 December)
+- New renders from the "Amazona #2" Drive folder (Azoria 39, Cabana 37, Kartika 36 2Br, Kartika Long 12 2Br). Every residence now uses its own photos, no borrowing between residences.
+- Files: `assets/img/u-<residence>-1..6.webp` plus `-t` thumbnails. New names so browsers and Cloudflare show the new photos straight away. The December `r-*` files are no longer used.
+- Kartika Extended uses the "Kartika Long" folder. Residences page hero now shows Azoria bedroom, Cabana jacuzzi and Kartika living room.
+
+### Booking closed until opened, PayPal (18 December)
+- Online booking is closed until the owner opens it in the booking system's Admin. Every page starts closed: the booking page says "Online booking opens soon." with the register-interest form and WhatsApp, and the calculator says rates are a preview. When the API says booking is open, the booking steps come back by themselves (within 5 minutes of the switch). Nothing on the website needs changing to open.
+- Step 3 asks "How would you like to pay?": Card (DOKU, in rupiah, 3% fee) or PayPal (in euros, 4.4% + €0.35 fee), each with its own total. The button reads "Continue to PayPal" when PayPal is picked. If only one method is switched on, no choice is shown.
+- The result page says "Paid with PayPal, in euros." for PayPal bookings.
+- Terms and Privacy mention PayPal next to DOKU.
+- Script and stylesheet versions bumped.
+
 ### New photos (16 December)
 - Each residence now has its own six photos from the new renders (`D:\COCO Dev New Site\_photos\amazona`): Cabana, Azoria, Kartika and Kartika Extended galleries, their cards on the home, residences, booking and residence pages, and the booking page's selected-residence image. Files: `assets/img/r-<residence>-1..6.webp` plus `-t` thumbnails.
 - Kartika only had bedroom and living-kitchen renders, so its jacuzzi, bathroom and amenity photos (and Kartika Extended's) are borrowed from the Azoria and Cabana sets. They are labelled "representative", as before.
