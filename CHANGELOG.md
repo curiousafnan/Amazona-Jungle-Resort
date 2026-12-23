@@ -2,6 +2,12 @@
 
 ## December 2026
 
+### Tierra Spa treatment menu (23 December)
+- The full menu from the client's Tierra Spa PDF is now on `spa.html`: the thermal circuit in order (sauna, steam, hot bath, cold bath, rest), then Thermal, Holistic Massage, Targeted Relief, Face Rituals, Body Polish with Hands & Feet, and Spa Journeys, with durations and IDR prices, add-ons and thermal day passes.
+- No online booking for treatments: guests arrange them on WhatsApp (pre-filled message), by email, or with their host. The old placeholder menu and the "Book a treatment" button were replaced.
+- The menu PDF is downloadable at `assets/docs/tierra-spa-menu.pdf` (compressed from 39 MB to 9 MB). Its last page has a "Book here" QR code that points to cocolifestyleresort.com.
+- Photos from the menu: `tierra-pool.webp` (thermal pools) in the intro, and three full-width photo breaks with lines from the printed menu: `tierra-water.webp` after Thermal, `tierra-earth.webp` before Face Rituals, `tierra-float.webp` before Spa Journeys. Stylesheet version bumped on the spa page.
+
 ### Residence photos, round 2 (21 December)
 - New renders from the "Amazona #2" Drive folder (Azoria 39, Cabana 37, Kartika 36 2Br, Kartika Long 12 2Br). Every residence now uses its own photos, no borrowing between residences.
 - Files: `assets/img/u-<residence>-1..6.webp` plus `-t` thumbnails. New names so browsers and Cloudflare show the new photos straight away. The December `r-*` files are no longer used.
