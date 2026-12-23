@@ -22,12 +22,19 @@ RewriteCond %{HTTPS} !=on
 RewriteCond %{HTTP:X-Forwarded-Proto} !=https
 RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
+# Guest check-in: the printed card and QR code use the short address.
+RewriteRule ^amazona-jungle-resort-check-in/?$ amazona-jungle-resort-check-in.html [L]
+
 <IfModule mod_headers.c>
     Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
     Header always set X-Content-Type-Options "nosniff"
     Header always set X-Frame-Options "SAMEORIGIN"
     Header always set Referrer-Policy "strict-origin-when-cross-origin"
     Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+    # The guest check-in page is for people at reception, not for search results.
+    <FilesMatch "^amazona-jungle-resort-check-in\.html$">
+        Header always set X-Robots-Tag "noindex, nofollow"
+    </FilesMatch>
     # The booking result page carries a private link: never pass it on, never cache it.
     <FilesMatch "^booking-status\.html$">
         Header always set Referrer-Policy "no-referrer"

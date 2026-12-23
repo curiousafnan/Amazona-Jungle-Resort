@@ -1056,3 +1056,28 @@ footer h2.fh,.cblock h2.ch{font-family:inherit;line-height:inherit}
 .tm-bt{display:block;font-family:var(--serif);font-size:clamp(26px,3vw,40px);line-height:1.15}
 .tm-band+.tm-cat{border-top:0}
 @media (max-width:600px){.tm-band{min-height:260px;margin-top:6px}.tm-band figcaption{padding:22px 20px}}
+
+/* ---------- guest check-in (amazona-jungle-resort-check-in.html) ---------- */
+.chkin-hero.noimg{padding-bottom:40px}
+.chkin-sec{padding-top:0}
+.chkin{max-width:720px;margin:0 auto;background:var(--off);border:1px solid rgba(35,32,26,.1);border-radius:8px;padding:40px 36px}
+.chkin .field :is(input,select,textarea),.chkin .field .xsel-btn{background-color:var(--ivory)}
+.chkin .req{color:var(--green)}
+.chkin .flabel{display:block;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:rgba(35,32,26,.7);margin-bottom:7px}
+.chkin .dobgrid{display:grid;grid-template-columns:1fr 1.6fr 1.2fr;gap:10px}
+.chkin .dobgrid .xsel{width:100%}
+.chkin .field.err .dobgrid .xsel-btn{border:1.5px solid var(--ink);box-shadow:inset 3px 0 0 var(--green)}
+.chkin .cty{position:relative}
+.chkin .cty-list{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:80;margin:0;padding:6px 0;list-style:none;background:var(--off);border:1px solid rgba(35,32,26,.18);border-radius:4px;box-shadow:0 14px 34px rgba(27,24,19,.16);max-height:280px;overflow:auto}
+.chkin .cty-list[hidden]{display:none}
+.chkin .cty-list li{padding:11px 16px;font-size:14px;font-weight:300;cursor:pointer}
+.chkin .cty-list li.act{background:rgba(47,59,49,.08)}
+.chkin .cty-list li.none{color:var(--muted);cursor:default}
+.chkin .xsel-list{top:calc(100% + 4px);bottom:auto}
+.chkin-done{margin:0 auto;border-top:0;padding:10px 0;text-align:center}
+.chkin-done h2{font-size:clamp(30px,3.6vw,42px);line-height:1.15;margin:10px 0 14px}
+.chkin-done p{max-width:480px;margin:0 auto 18px}
+.chkin-done .chkin-note{font-family:var(--ital);font-style:italic;font-size:18px;color:var(--green)}
+.chkin-done .btn{margin-top:8px}
+@media(max-width:600px){.chkin{padding:28px 18px;border-radius:6px}.chkin .dobgrid{gap:8px}}
+.chkin .lead{margin-top:0}

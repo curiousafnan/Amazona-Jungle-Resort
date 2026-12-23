@@ -29,6 +29,7 @@ The email is on the Contact page, in the footer of every page, next to the Regis
 | Booking | `booking.html` |
 | Booking result (where DOKU sends guests back) | `booking-status.html` |
 | Contact | `contact.html` |
+| Guest check-in (registration at reception, not linked from the menu) | `amazona-jungle-resort-check-in.html`, also at `/amazona-jungle-resort-check-in` |
 | Privacy Policy, Terms | `privacy.html`, `terms.html` |
 | Not found | `404.html` |
 
@@ -85,6 +86,39 @@ Until `config.php` exists, the form answers "The form is not connected yet" and 
 ### Spam protection
 
 A hidden honeypot field, a minimum time on the page before sending, a check that the form was sent from this domain, and a limit of 6 sends per visitor every 10 minutes (change `rate_limit` in `config.php`).
+
+## Guest check-in form
+
+`amazona-jungle-resort-check-in.html` (short address `https://amazonajungleresort.com/amazona-jungle-resort-check-in`, via `.htaccess`) is the registration form guests fill in on arrival, usually from a QR code at reception. Same fields as Coco Lifestyle Resort's check-in:
+
+| Field | Required | Sent to Zapier as |
+|---|---|---|
+| Full name | yes | `full_name`, plus `first_name` and `last_name` (everything after the first word) |
+| Email | yes | `email` |
+| WhatsApp / phone, with country code | yes | `phone` (as typed) and `phone_e164` (`+` and digits) |
+| Country of residence (type to search, from a fixed list) | yes | `country` |
+| Gender (Female, Male, Other; default "Prefer not to say") | no | `gender` (empty when not given) |
+| Date of birth (day, month, year) | yes | `date_of_birth`, `YYYY-MM-DD` |
+| How did you hear about us? | yes | `heard_about`: Booking.com, AirBnB, Agoda / Google Maps / Instagram / Website / Outdoor Advertisement / Friends Recommendation / Other |
+| Where did you hear about us? (only for Other) | yes, if Other | `heard_about_other` |
+| Comments | no | `comments` |
+| I'm considering buying a property in Bali | no | `property_interest` (`yes` / `no`) |
+
+Also sent: `form_type` = `guest_checkin`, `source` = "Amazona guest check-in", `tags` = "Amazona website, Guest check-in" (plus ", Property interest" when ticked), `checked_in_on` (Bali date), `received_at`, `page_url`, `ip`, `user_agent`. The "heard about" wording matches Coco's exactly so both resorts report the same way; add options rather than rewording live ones.
+
+How it works: the page checks everything first, then posts to the booking system, `https://book.amazonajungleresort.com/api/check-ins` (the `data-endpoint` on the page's `<body>`). The booking system checks it all again (country from the same list as `assets/js/countries.js`, real dates only, nothing in the future), **saves it in its database**, then sends it to Zapier. Staff see every registration in the booking system's **Admin → Check-ins** (search, dates, CSV, property interest), whether or not Zapier worked. After sending, the guest sees "You're registered" and a "Register another guest" button, so one phone can register a whole family.
+
+**Connect it to GoHighLevel:** in Zapier make a new Zap, trigger **Webhooks by Zapier → Catch Hook**, copy its URL and put it in the booking system's `.env` on the server, then `php artisan config:cache`:
+
+```
+ZAPIER_CHECKIN_HOOK=https://hooks.zapier.com/hooks/catch/...
+```
+
+Submit one test check-in, then add the GoHighLevel action **Create or update contact** and map the fields above (date of birth and country are standard GoHighLevel fields; gender, heard about and property interest need custom fields, or use the tags). The payload also has `check_in_id`, the row's number in Admin. If Zapier is down, the check-in stays saved and is sent again every 15 minutes; Admin shows "Not in GoHighLevel yet" and has a "Send to GoHighLevel again" button.
+
+Protection (in the booking system): honeypot field, a minimum of 4 seconds on the page, posts from other websites refused, and 40 check-ins per connection every 10 minutes (guests on the resort Wi-Fi share one address; `CHECKIN_RATE_LIMIT`). If the booking system can't be reached, the guest is offered WhatsApp or reception. The page is `noindex`, blocked in `robots.txt` and left out of the sitemap.
+
+Optional: put a WhatsApp group invite link in `data-group` on the page's `<body>` and guests are sent there 2.5 seconds after registering, as at Coco.
 
 ## Online booking and payment
 

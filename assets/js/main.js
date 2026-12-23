@@ -877,8 +877,98 @@
     amzLeadPrefill();
   }
 
+  /* ---------- guest check-in (amazona-jungle-resort-check-in.html): posts to the booking system (body data-endpoint), which saves it, then forwards to Zapier -> GoHighLevel ---------- */
+  function checkinForm(){
+    var f=$("checkinForm"); if(!f) return;
+    var btn=$("cinBtn"), msg=$("cinMsg"), today=baliToday(), sentName="";
+    var dd=$("cin-dob-d"), dm=$("cin-dob-m"), dy=$("cin-dob-y"), heard=$("cin-heard"), otherF=$("cin-other-f");
+    for(var y=+today.slice(0,4);y>=1900;y--){var o=document.createElement("option"); o.value=o.textContent=String(y); dy.appendChild(o);}
+    function errP(id){return $("err-"+id);}
+    function mark(id,t,box){var el=$(id),fl=(box?$(box):el).closest(".field"),p=errP(id); fl.classList.add("err"); el.setAttribute("aria-invalid","true");
+      if(p){p.textContent=t; p.hidden=false;}}
+    function clear(id,box){var el=$(id); if(!el) return; (box?$(box):el).closest(".field").classList.remove("err"); el.removeAttribute("aria-invalid"); var p=errP(id); if(p){p.hidden=true; p.textContent="";}}
+    ["cin-name","cin-email","cin-phone","cin-other"].forEach(function(id){$(id).addEventListener("input",function(){clear(id);});});
+    [dd,dm,dy].forEach(function(s){s.addEventListener("change",function(){clear("cin-dob");});});
+    heard.addEventListener("change",function(){clear("cin-heard"); otherF.hidden=heard.value!=="Other"; if(otherF.hidden) clear("cin-other");});
+
+    /* country: type to search, pick from the list (names must match the server's list exactly) */
+    var cin=$("cin-country"), list=$("cin-country-list"), C=window.AMZ_COUNTRIES||[], act=-1, shown=[];
+    function fold(t){return (t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();}
+    function exact(t){var q=fold(t.trim()); if(!q) return null; for(var i=0;i<C.length;i++){var r=C[i]; if(fold(r[1])===q||fold(r[0])===q||(r[2]&&r[2].split(",").some(function(a){return fold(a)===q;}))) return r[1];} return null;}
+    /* countries most guests come from are listed first, and win ties when searching ("brit" -> United Kingdom) */
+    var TOP="AU,ID,US,GB,DE,NL,FR,RU,SG,NZ,CA,IN,CH,IT,ES,DK,SE,NO,IE,BE,AT,PL,IL,AE,JP,KR,CN".split(",");
+    function rank(r){var i=TOP.indexOf(r[0]); return i<0?99:i;}
+    function search(t){var q=fold(t.trim());
+      if(!q) return C.filter(function(r){return rank(r)<99;}).sort(function(x,y){return rank(x)-rank(y);}).concat(C.filter(function(r){return rank(r)===99;})).map(function(r){return r[1];});
+      var tiers=[[],[],[]]; C.forEach(function(r){var n=fold(r[1]), al=r[2]?r[2].split(",").map(fold):[];
+        if(n.indexOf(q)===0||al.some(function(x){return x.indexOf(q)===0;})) tiers[0].push(r);
+        else if(n.split(/[\s(-]+/).some(function(w){return w.indexOf(q)===0;})) tiers[1].push(r);
+        else if(n.indexOf(q)>0) tiers[2].push(r);});
+      return tiers.reduce(function(all,t){return all.concat(t.sort(function(x,y){return rank(x)-rank(y);}));},[]).map(function(r){return r[1];});}
+    function closeList(){list.hidden=true; cin.setAttribute("aria-expanded","false"); cin.removeAttribute("aria-activedescendant"); act=-1;}
+    function setAct(i){act=i; [].forEach.call(list.children,function(li,j){li.classList.toggle("act",j===i); li.setAttribute("aria-selected",j===i?"true":"false");});
+      var li=list.children[i]; if(li&&li.id){cin.setAttribute("aria-activedescendant",li.id); var t=li.offsetTop,b=t+li.offsetHeight; if(t<list.scrollTop)list.scrollTop=t; else if(b>list.scrollTop+list.clientHeight)list.scrollTop=b-list.clientHeight;}}
+    function openList(){shown=search(cin.value).slice(0,80); list.innerHTML="";
+      if(!shown.length){var n=document.createElement("li"); n.className="none"; n.textContent="No match. Try another spelling."; list.appendChild(n);}
+      shown.forEach(function(name,i){var li=document.createElement("li"); li.id="cin-cty-"+i; li.setAttribute("role","option"); li.textContent=name;
+        li.addEventListener("mousedown",function(e){e.preventDefault();}); li.addEventListener("click",function(){pick(name);}); list.appendChild(li);});
+      list.hidden=false; list.scrollTop=0; cin.setAttribute("aria-expanded","true"); if(shown.length) setAct(0);}
+    function pick(name){cin.value=name; closeList(); clear("cin-country");}
+    cin.addEventListener("input",function(){clear("cin-country"); openList();});
+    cin.addEventListener("focus",openList);
+    cin.addEventListener("keydown",function(e){
+      if(e.key==="ArrowDown"){e.preventDefault(); if(list.hidden) openList(); else if(shown.length) setAct(Math.min(shown.length-1,act+1));}
+      else if(e.key==="ArrowUp"){e.preventDefault(); if(shown.length) setAct(Math.max(0,act-1));}
+      else if(e.key==="Enter"){if(!list.hidden&&act>=0&&shown[act]){e.preventDefault(); pick(shown[act]);}}
+      else if(e.key==="Escape"){closeList();}});
+    cin.addEventListener("blur",function(){setTimeout(function(){closeList(); var m=exact(cin.value); if(m) cin.value=m;},120);});
+
+    function dob(){if(!dd.value&&!dm.value&&!dy.value) return {err:"Please enter your date of birth."};
+      if(!dd.value||!dm.value||!dy.value) return {err:"Please complete your date of birth."};
+      var v=dy.value+"-"+("0"+dm.value).slice(-2)+"-"+("0"+dd.value).slice(-2), d=new Date(Date.UTC(+dy.value,+dm.value-1,+dd.value));
+      if(d.getUTCDate()!==+dd.value) return {err:"That date doesn\u2019t exist. Please check it."};
+      if(v>today) return {err:"That date is in the future."}; return {v:v};}
+    function first(name){return (name.trim().split(/\s+/)[0]||"");}
+    function done(name,prop){sentName=name; $("cinName").textContent=name?", "+first(name):""; $("cinProp").hidden=!prop;
+      f.hidden=true; var d=$("cinDone"); d.hidden=false; d.focus({preventScroll:true}); var r=d.getBoundingClientRect(); scrollTo({top:r.top+scrollY-140,behavior:"auto"});
+      var g=document.body.getAttribute("data-group"); if(g) setTimeout(function(){location.href=g;},2500);}
+    $("cinAgain").addEventListener("click",function(){f.reset(); otherF.hidden=true; amzSelRefresh&&amzSelRefresh(); msg.textContent="";
+      ["cin-name","cin-email","cin-phone","cin-country","cin-other","cin-heard"].forEach(function(id){clear(id);}); clear("cin-dob");
+      $("cinDone").hidden=true; f.hidden=false; var r=f.getBoundingClientRect(); scrollTo({top:r.top+scrollY-140,behavior:"auto"}); $("cin-name").focus({preventScroll:true});});
+
+    f.addEventListener("submit",function(ev){
+      ev.preventDefault(); msg.textContent="";
+      var v=function(id){return ($(id).value||"").trim();}, errs=[];
+      var nm=v("cin-name").replace(/\s+/g," ");
+      if(!nm) errs.push(["cin-name","Please enter your name."]); else if(nm.length<2) errs.push(["cin-name","Please enter your full name."]);
+      if(!v("cin-email")) errs.push(["cin-email","Please enter your email."]);
+      else if(!$("cin-email").checkValidity()||!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(v("cin-email"))) errs.push(["cin-email","Please check the email address, for example name@example.com."]);
+      var dig=(v("cin-phone").match(/\d/g)||[]).length;
+      if(!v("cin-phone")) errs.push(["cin-phone","Please enter your phone number."]); else if(dig<7||dig>15) errs.push(["cin-phone","Please check the number, including the country code."]);
+      var cty=exact(cin.value); if(cty) cin.value=cty;
+      if(!v("cin-country")) errs.push(["cin-country","Please choose your country of residence."]); else if(!cty) errs.push(["cin-country","Please choose your country from the list."]);
+      var b=dob(); if(b.err) errs.push(["cin-dob",b.err,"cin-dob-d"]);
+      if(!heard.value) errs.push(["cin-heard","Please let us know how you found us."]);
+      else if(heard.value==="Other"&&!v("cin-other")) errs.push(["cin-other","Please tell us where you heard about us."]);
+      if(errs.length){errs.forEach(function(x){mark(x[0],x[1],x[2]);}); msg.textContent=errs.length===1?errs[0][1]:"Please check the "+errs.length+" highlighted fields.";
+        var el=errs[0][0]==="cin-dob"?$("cin-dob").querySelector(".xsel-btn")||dd:(errs[0][0]==="cin-heard"?$("cin-heard-btn")||heard:$(errs[0][0]));
+        el.focus({preventScroll:true}); el.scrollIntoView({block:"center"}); return;}
+      var prop=$("cin-property").checked;
+      var data={name:nm,email:v("cin-email"),phone:v("cin-phone"),country:cty,gender:$("cin-gender").value,date_of_birth:b.v,heard_about:heard.value,
+        heard_about_other:heard.value==="Other"?v("cin-other"):"",comments:v("cin-comments"),property_interest:prop?"yes":"no",company_website:(f.elements.company_website.value||"")};
+      btn.disabled=true; btn.textContent="Sending...";
+      amzSend(data).then(function(){done(nm,prop);}).catch(function(e){
+        if(e&&e.errors){var map={name:"cin-name",email:"cin-email",phone:"cin-phone",country:"cin-country",heard_about:"cin-heard",heard_about_other:"cin-other"};
+          Object.keys(e.errors).forEach(function(k){if(map[k]) mark(map[k],e.errors[k]); else if(k==="date_of_birth") mark("cin-dob",e.errors[k],"cin-dob-d");});}
+        if(e&&e.status===422){msg.textContent="Please check the highlighted fields."; return;}
+        failMsg(msg,["Hi Amazona, my guest registration:","Name: "+nm,"Email: "+data.email,"Phone: "+data.phone,"Country: "+cty,"Date of birth: "+b.v],e);
+        msg.innerHTML+=" You can also give your details at reception.";
+      }).then(function(){btn.disabled=false; btn.textContent="Complete registration";});
+    });
+  }
+
   document.addEventListener("DOMContentLoaded",function(){
     enhanceSelects(); enhanceDates(); apply(); counter("resTrack","resCount"); counter("resTrack2","resCount2"); counter("facTrack","facCount");
-    galA11y(); resGallery(); calc(); leadForm(); booking(); bookingStatus(); mbar(); mapFallback();
+    galA11y(); resGallery(); calc(); leadForm(); checkinForm(); booking(); bookingStatus(); mbar(); mapFallback();
   });
 })();

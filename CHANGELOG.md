@@ -2,6 +2,12 @@
 
 ## December 2026
 
+### Guest check-in form (23 December)
+- New page `amazona-jungle-resort-check-in.html` (also `/amazona-jungle-resort-check-in`) with the same fields as Coco's guest registration: name, email, phone, country of residence (type to search), gender (optional), date of birth, how they heard about us (with "Other"), comments and a property-interest box. Sent to the booking system, which saves each registration in its database (Admin → Check-ins, with CSV) and then forwards it to its own Zapier hook (`ZAPIER_CHECKIN_HOOK`) for GoHighLevel, retrying if Zapier is down. See README, "Guest check-in form".
+- "Register another guest" after sending, for families on one phone.
+- Not in search: `noindex`, blocked in `robots.txt`, not in the sitemap.
+- Privacy Policy lists what the registration form asks for.
+
 ### Tierra Spa treatment menu (23 December)
 - The full menu from the client's Tierra Spa PDF is now on `spa.html`: the thermal circuit in order (sauna, steam, hot bath, cold bath, rest), then Thermal, Holistic Massage, Targeted Relief, Face Rituals, Body Polish with Hands & Feet, and Spa Journeys, with durations and IDR prices, add-ons and thermal day passes.
 - No online booking for treatments: guests arrange them on WhatsApp (pre-filled message), by email, or with their host. The old placeholder menu and the "Book a treatment" button were replaced.

@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
+Disallow: /amazona-jungle-resort-check-in
 
 Sitemap: https://amazonajungleresort.com/sitemap.xml
